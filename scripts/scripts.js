@@ -1,5 +1,6 @@
 "use strict";
-
+let plannedEvents;
+let celulaEmEdicao = null;
 
 function criarElemento(tag, classe = "", texto = "") {
     const el = document.createElement(tag);
@@ -31,7 +32,9 @@ const UI = {
 };
 
 window.addEventListener("DOMContentLoaded", () => {
-    // [Siqueira - models.js]: Instanciar aqui a classe principal/coleção de Eventos passando a variável global `data` (do data.js)
+    plannedEvents = new PlannedEvents();
+
+    plannedEvents.loadData(data);
     
     iniciarInterface();
 });
@@ -65,7 +68,15 @@ function alternarEcra(ecraDestino, btnAtivo, btnInativo) {
     if (ecraDestino === "planeamento") {
         UI.seccaoPlaneamento.classList.remove("oculto");
         UI.seccaoConfiguracao.classList.add("oculto");
-        // [Siqueira - models.js]: Chamar atualização das grelhas do Planeamento com os dados atuais do evento
+
+        const indiceEvento = UI.selectEventoConfig.selectedIndex;
+        const indiceData = UI.selectDataPlan.selectedIndex;
+
+        carregarVistaInicial(
+            indiceEvento,
+            indiceData === -1 ? 0 : indiceData
+        );
+
     } else {
         UI.seccaoConfiguracao.classList.remove("oculto");
         UI.seccaoPlaneamento.classList.add("oculto");
@@ -82,7 +93,7 @@ function construirEcraConfiguracao() {
     UI.selectEventoConfig = criarElemento("select", "select-evento");
     UI.selectEventoConfig.addEventListener("change", (e) => {
         const indiceEvento = Number(e.target.value);
-        // [Siqueira - models.js]: Mudar o evento selecionado para `indiceEvento` e atualizar as 6 linhas abaixo
+        carregarVistaInicial(indiceEvento);
     });
 
     const barraAcoes = criarElemento("div", "barra-acoes-evento");
@@ -91,8 +102,7 @@ function construirEcraConfiguracao() {
     const btnCriarEvento = criarElemento("button", "btn-icone", "+");
     btnCriarEvento.title = "Criar novo evento";
     btnCriarEvento.addEventListener("click", () => {
-        // [Siqueira - models.js]: Criar nova instância de Evento no models.js e limpar os contentores visuais
-        abrirInputNomeEvento("");
+        abrirInputNomeEvento("",true);
     });
     divCriar.appendChild(btnCriarEvento);
 
@@ -100,7 +110,11 @@ function construirEcraConfiguracao() {
     const btnApagarEvento = criarElemento("button", "btn-icone", "🗑️");
     btnApagarEvento.title = "Apagar evento";
     btnApagarEvento.addEventListener("click", () => {
-        // [Siqueira - models.js]: Remover o evento atual da coleção no models.js e atualizar as Combo Boxes
+        const indiceEvento = UI.selectEventoConfig.selectedIndex;
+
+        if (plannedEvents.removeEvent(indiceEvento)) {
+            carregarVistaInicial();
+        }
     });
     divApagar.appendChild(btnApagarEvento);
 
@@ -166,7 +180,7 @@ function renderizarNomeEvento(nomeAtual) {
     UI.contentorNome.appendChild(spanNome);
 }
 
-function abrirInputNomeEvento(valorInicial = "") {
+function abrirInputNomeEvento(valorInicial = "", novoEvento = false) {
     UI.contentorNome.replaceChildren();
     const form = criarElemento("div", "form-inline");
     const input = criarElemento("input", "input-inline");
@@ -175,13 +189,33 @@ function abrirInputNomeEvento(valorInicial = "") {
     input.placeholder = "Nome do evento...";
 
     const btnCancelar = criarElemento("button", "btn-icone", "🚫");
-    btnCancelar.addEventListener("click", () => renderizarNomeEvento(valorInicial));
+    btnCancelar.addEventListener("click", () => {
+        const evento = plannedEvents.getEvent(
+            Number(UI.selectEventoConfig.value)
+        );
+
+        renderizarNomeEvento(evento ? evento.description : "");
+    });
 
     input.addEventListener("keydown", (e) => {
         if (e.key === "Enter" && input.value.trim() !== "") {
             const novoNome = input.value.trim();
-            // [Siqueira - models.js]: Guardar `novoNome` na instância do Evento (setter) e atualizar os <select> de eventos
-            renderizarNomeEvento(novoNome);
+
+            if (novoEvento) {
+                const evento = new PlannedEvent(novoNome);
+
+                if (plannedEvents.addEvent(evento)) {
+                    carregarVistaInicial(plannedEvents.events.length - 1);
+                }
+            } else {
+                const indiceEvento = Number(UI.selectEventoConfig.value);
+                const evento = plannedEvents.getEvent(indiceEvento);
+
+                if (evento) {
+                    evento.description = novoNome;
+                    carregarVistaInicial(indiceEvento);
+                }
+            }
         }
     });
 
@@ -200,30 +234,50 @@ function criarEtiquetaEditavel(textoVisivel, aoClicarParaEditar) {
 function abrirFormularioData(valorAntigo = null, elementoSubstituir = null) {
     const form = criarElemento("div", "form-inline");
     const inputData = criarElemento("input", "input-inline");
+    const indiceEvento = UI.selectEventoConfig.selectedIndex;
+    const evento = plannedEvents.getEvent(indiceEvento);
+
+    if (!evento) {
+        return;
+    }
+
     inputData.type = "date";
     if (valorAntigo) inputData.value = valorAntigo;
 
     const btnCancelar = criarElemento("button", "btn-icone", "🚫");
     btnCancelar.addEventListener("click", () => {
-        // [Siqueira - models.js]: Voltar a desenhar a lista de datas sem guardar alterações
-        form.remove();
+        carregarVistaInicial(indiceEvento);
     });
 
     form.append(inputData, btnCancelar);
 
     if (valorAntigo) {
         const btnApagar = criarElemento("button", "btn-icone", "🗑️");
+
         btnApagar.addEventListener("click", () => {
-            // [Siqueira - models.js]: Apagar data na classe em models.js (propagando às restrições e planeamento)
-            form.remove();
+            if (evento.removeDate(valorAntigo)) {
+                carregarVistaInicial(indiceEvento);
+            }
         });
+
         form.appendChild(btnApagar);
     }
 
     inputData.addEventListener("keydown", (e) => {
         if (e.key === "Enter" && inputData.value) {
-            // [Siqueira - models.js]: Adicionar/editar data (`inputData.value`) no models.js impedindo duplicados
-            form.remove();
+            let sucesso;
+
+            if (valorAntigo === null) {
+                sucesso = evento.addDate(inputData.value);
+            } else {
+                sucesso = evento.updateDate(valorAntigo, inputData.value);
+            }
+
+            if (sucesso) {
+                carregarVistaInicial(indiceEvento);
+            } else {
+                alert("Não foi possível guardar a data.");
+            }
         }
     });
 
@@ -238,13 +292,19 @@ function abrirFormularioData(valorAntigo = null, elementoSubstituir = null) {
 function abrirFormularioTexto(contentor, tipo, valorAntigo = null, elementoSubstituir = null) {
     const form = criarElemento("div", "form-inline");
     const input = criarElemento("input", "input-inline");
+    const indiceEvento = UI.selectEventoConfig.selectedIndex;
+    const evento = plannedEvents.getEvent(indiceEvento);
+
+    if (!evento) {
+        return;
+    }
+
     input.type = "text";
     if (valorAntigo) input.value = valorAntigo;
 
     const btnCancelar = criarElemento("button", "btn-icone", "🚫");
     btnCancelar.addEventListener("click", () => {
-        // [Siqueira - models.js]: Redesenhar lista de períodos ou pessoas sem alterar
-        form.remove();
+        carregarVistaInicial(indiceEvento);
     });
 
     form.append(input, btnCancelar);
@@ -252,8 +312,17 @@ function abrirFormularioTexto(contentor, tipo, valorAntigo = null, elementoSubst
     if (valorAntigo) {
         const btnApagar = criarElemento("button", "btn-icone", "🗑️");
         btnApagar.addEventListener("click", () => {
-            // [Siqueira - models.js]: Apagar período ou pessoa (`tipo`) no models.js e propagar a restrições/planeamento
-            form.remove();
+            let sucesso = false;
+
+            if (tipo === "periodo") {
+                sucesso = evento.removePeriod(valorAntigo);
+            } else if (tipo === "pessoa") {
+                sucesso = evento.removePerson(valorAntigo);
+            }
+
+            if (sucesso) {
+                carregarVistaInicial(indiceEvento);
+            }
         });
         form.appendChild(btnApagar);
     }
@@ -261,8 +330,27 @@ function abrirFormularioTexto(contentor, tipo, valorAntigo = null, elementoSubst
     input.addEventListener("keydown", (e) => {
         if (e.key === "Enter" && input.value.trim() !== "") {
             const novoValor = input.value.trim();
-            // [Siqueira - models.js]: Guardar `novoValor` (período ou pessoa) no models.js garantindo que não é duplicado
-            form.remove();
+            let sucesso = false;
+
+            if (tipo === "periodo") {
+                if (valorAntigo === null) {
+                    sucesso = evento.addPeriod(novoValor);
+                } else {
+                    sucesso = evento.updatePeriod(valorAntigo, novoValor);
+                }
+            } else if (tipo === "pessoa") {
+                if (valorAntigo === null) {
+                    sucesso = evento.addPerson(novoValor);
+                } else {
+                    sucesso = evento.updatePerson(valorAntigo, novoValor);
+                }
+            }
+
+            if (sucesso) {
+                carregarVistaInicial(indiceEvento);
+            } else {
+                alert("Não foi possível guardar o valor.");
+            }
         }
     });
 
@@ -276,8 +364,14 @@ function abrirFormularioTexto(contentor, tipo, valorAntigo = null, elementoSubst
 
 function abrirFormularioTarefa(nomeAntigo = "", minAntigo = 1, elementoSubstituir = null) {
     const form = criarElemento("div", "form-inline");
-    
     const inputNome = criarElemento("input", "input-inline");
+    const indiceEvento = UI.selectEventoConfig.selectedIndex;
+    const evento = plannedEvents.getEvent(indiceEvento);
+
+    if (!evento) {
+        return;
+    }
+
     inputNome.type = "text";
     inputNome.placeholder = "Tarefa";
     inputNome.value = nomeAntigo;
@@ -289,8 +383,7 @@ function abrirFormularioTarefa(nomeAntigo = "", minAntigo = 1, elementoSubstitui
 
     const btnCancelar = criarElemento("button", "btn-icone", "🚫");
     btnCancelar.addEventListener("click", () => {
-        // [Siqueira - models.js]: Redesenhar lista de tarefas sem alterar
-        form.remove();
+        carregarVistaInicial(indiceEvento);
     });
 
     form.append(inputNome, inputMin, btnCancelar);
@@ -298,8 +391,9 @@ function abrirFormularioTarefa(nomeAntigo = "", minAntigo = 1, elementoSubstitui
     if (nomeAntigo) {
         const btnApagar = criarElemento("button", "btn-icone", "🗑️");
         btnApagar.addEventListener("click", () => {
-            // [Siqueira - models.js]: Apagar tarefa no models.js e propagar a restrições/planeamento
-            form.remove();
+            if (evento.removeTask(nomeAntigo)) {
+                carregarVistaInicial(indiceEvento);
+            }
         });
         form.appendChild(btnApagar);
     }
@@ -307,9 +401,26 @@ function abrirFormularioTarefa(nomeAntigo = "", minAntigo = 1, elementoSubstitui
     const gravarTarefa = (e) => {
         if (e.key === "Enter" && inputNome.value.trim() !== "") {
             const nome = inputNome.value.trim();
-            const minPessoas = parseInt(inputMin.value, 10) || 0;
-            // [Siqueira - models.js]: Guardar/atualizar Tarefa(nome, minPessoas) no models.js sem duplicados
-            form.remove();
+            const minPessoas = inputMin.valueAsNumber;
+
+            if (!Number.isInteger(minPessoas) || minPessoas < 0) {
+                alert("Número mínimo de pessoas inválido.");
+                return;
+            }
+
+            let sucesso;
+
+            if (nomeAntigo === "") {
+                sucesso = evento.addTask(nome, minPessoas);
+            } else {
+                sucesso = evento.updateTask(nomeAntigo, nome, minPessoas);
+            }
+
+            if (sucesso) {
+                carregarVistaInicial(indiceEvento);
+            } else {
+                alert("Não foi possível guardar a tarefa.");
+            }
         }
     };
 
@@ -324,8 +435,21 @@ function abrirFormularioTarefa(nomeAntigo = "", minAntigo = 1, elementoSubstitui
     inputNome.focus();
 }
 
-function abrirFormularioRestricao(opcoes = { datas: [], periodos: [], tarefas: [], pessoas: [] }) {
-    // [Siqueira - models.js]: Ao clicar no (+), passar os arrays atuais do evento (datas, períodos, tarefas e pessoas)
+function abrirFormularioRestricao(restricaoAntiga = null, elementoSubstituir = null) {
+    const indiceEvento = UI.selectEventoConfig.selectedIndex;
+    const evento = plannedEvents.getEvent(indiceEvento);
+
+    if (!evento) {
+        return;
+    }
+
+    const opcoes = {
+        datas: evento.dates,
+        periodos: evento.periods,
+        tarefas: evento.tasks.map(t => t[0]),
+        pessoas: evento.persons
+    };
+
     const form = criarElemento("div", "form-inline");
 
     const selData = criarSelectOpcoes(opcoes.datas);
@@ -333,13 +457,42 @@ function abrirFormularioRestricao(opcoes = { datas: [], periodos: [], tarefas: [
     const selTarefa = criarSelectOpcoes(opcoes.tarefas);
     const selPessoa = criarSelectOpcoes(opcoes.pessoas);
 
+    if (restricaoAntiga !== null) {
+        selData.value = restricaoAntiga.date ?? "";
+        selPeriodo.value = restricaoAntiga.period ?? "";
+        selTarefa.value = restricaoAntiga.task ?? "";
+        selPessoa.value = restricaoAntiga.person ?? "";
+    }
+
     const btnCancelar = criarElemento("button", "btn-icone", "🚫");
-    btnCancelar.addEventListener("click", () => form.remove());
+    btnCancelar.addEventListener("click", () => {
+        carregarVistaInicial(indiceEvento);
+    });
 
     const gravarRestricao = (e) => {
         if (e.key === "Enter") {
-            // [Siqueira - models.js]: Ler os índices de selData, selPeriodo, selTarefa e selPessoa e criar a Restrição no models.js
-            form.remove();
+            const novaRestricao = new Restriction(
+                selData.value === "" ? null : Number(selData.value),
+                selPeriodo.value === "" ? null : Number(selPeriodo.value),
+                selTarefa.value === "" ? null : Number(selTarefa.value),
+                selPessoa.value === "" ? null : Number(selPessoa.value)
+            );
+
+            let sucesso;
+
+            if (restricaoAntiga === null) {
+                sucesso = evento.addRestriction(novaRestricao);
+            } else {
+                sucesso = evento.updateRestriction(
+                    restricaoAntiga, novaRestricao
+                );
+            }
+
+            if (sucesso) {
+                carregarVistaInicial(indiceEvento);
+            } else {
+                alert("Não foi possível guardar a restrição.");
+            }
         }
     };
 
@@ -348,7 +501,23 @@ function abrirFormularioRestricao(opcoes = { datas: [], periodos: [], tarefas: [
     });
 
     form.append(selData, selPeriodo, selTarefa, selPessoa, btnCancelar);
-    UI.contentorRestricoes.appendChild(form);
+    if (restricaoAntiga !== null) {
+        const btnApagar = criarElemento("button", "btn-icone", "🗑️");
+
+        btnApagar.addEventListener("click", () => {
+            if (evento.removeRestriction(restricaoAntiga)) {
+                carregarVistaInicial(indiceEvento);
+            }
+        });
+
+        form.appendChild(btnApagar);
+    }
+
+    if (elementoSubstituir) {
+        UI.contentorRestricoes.replaceChild(form, elementoSubstituir);
+    } else {
+        UI.contentorRestricoes.appendChild(form);
+    }
     selData.focus();
 }
 
@@ -376,14 +545,17 @@ function construirEcraPlaneamento() {
     UI.selectEventoPlan = criarElemento("select", "select-evento");
     UI.selectEventoPlan.addEventListener("change", (e) => {
         const indiceEvento = Number(e.target.value);
-        // [Siqueira - models.js]: Selecionar o evento `indiceEvento`, atualizar `UI.selectDataPlan` e redesenhar as 2 tabelas
+
+        carregarVistaInicial(indiceEvento);
     });
 
     const divSelectData = criarElemento("div", "contentor-select-data");
     UI.selectDataPlan = criarElemento("select", "select-data");
     UI.selectDataPlan.addEventListener("change", (e) => {
         const indiceData = Number(e.target.value);
-        // [Siqueira - models.js]: Mudar para o dia `indiceData` e redesenhar as tabelas de Tarefas e Pessoas
+        const indiceEvento = UI.selectEventoPlan.selectedIndex;
+
+        carregarVistaInicial(indiceEvento, indiceData);
     });
     divSelectData.appendChild(UI.selectDataPlan);
 
@@ -397,13 +569,50 @@ function construirEcraPlaneamento() {
     const btnCancelar = criarElemento("button", "btn-cancelar", "Cancelar");
 
     btnAceitar.addEventListener("click", () => {
-        // [Siqueira - models.js]: Ler as checkboxes marcadas na tabela de Pessoas, guardar a alocação no models.js e redesenhar as tabelas
-        UI.botoesEdicaoPlan.classList.add("oculto");
+        const indiceEvento = UI.selectEventoPlan.selectedIndex;
+        const indiceData = UI.selectDataPlan.selectedIndex;
+        const evento = plannedEvents.getEvent(indiceEvento);
+
+        if (!evento || celulaEmEdicao === null) {
+            return;
+        }
+
+        const periodo = celulaEmEdicao.periodo;
+        const tarefa = celulaEmEdicao.tarefa;
+
+        // Obtém as checkboxes da tabela de pessoas
+        const checkboxes = UI.tabelaPessoas.querySelectorAll(
+            'input[type="checkbox"]'
+        );
+
+        for (const checkbox of checkboxes) {
+            const pessoa = Number(checkbox.dataset.indicePessoa);
+
+            const atribuicao = new Assignment(
+                indiceData, periodo, tarefa, pessoa
+            );
+
+            if (checkbox.disabled) {
+                continue;
+            }
+
+            if (checkbox.checked) {
+                if (evento.canAssign(indiceData, periodo, tarefa, pessoa)) {
+                    evento.addAssignment(atribuicao);
+                }
+            } else {
+                evento.removeAssignment(atribuicao);
+            }
+        }
+
+        carregarVistaInicial(indiceEvento, indiceData);
     });
 
     btnCancelar.addEventListener("click", () => {
-        // [Siqueira - models.js]: Descartar a edição atual e redesenhar as tabelas no estado normal
-        UI.botoesEdicaoPlan.classList.add("oculto");
+        const indiceEvento = UI.selectEventoPlan.selectedIndex;
+        const indiceData = UI.selectDataPlan.selectedIndex;
+
+        carregarVistaInicial(indiceEvento, indiceData);
     });
 
     UI.botoesEdicaoPlan.append(btnAceitar, btnCancelar);
@@ -441,7 +650,34 @@ function desenharTabelaTarefas(periodos, tarefas, obterDadosCelulaTarefa) {
         const textoCabecalho = `${tarefa.nome} (${tarefa.minimo})`;
         const th = criarElemento("th", "cabecalho-clicavel", textoCabecalho);
         th.addEventListener("click", () => {
-            // [Siqueira - models.js]: Destacar a amarelo vibrante (.estado-destaque) as pessoas associadas a `idxTarefa`
+            const indiceEvento = UI.selectEventoPlan.selectedIndex;
+            const indiceData = UI.selectDataPlan.selectedIndex;
+            const evento = plannedEvents.getEvent(indiceEvento);
+
+            if (!evento || indiceData === -1) {
+                return;
+            }
+
+            // Remove os destaques anteriores
+            [UI.tabelaTarefas, UI.tabelaPessoas].forEach(tabela => {
+                tabela.querySelectorAll(".estado-destaque").forEach(celula => {
+                    celula.classList.remove("estado-destaque");
+                });
+            });
+
+            // Destaca as pessoas atribuídas à tarefa
+            periodos.forEach((periodo, idxPeriodo) => {
+                const atribuicoes = evento.getAssignmentsByTask(
+                    indiceData, idxPeriodo, idxTarefa
+                );
+
+                for (const atribuicao of atribuicoes) {
+                    const celula = UI.tabelaPessoas.tBodies[0]
+                        .rows[idxPeriodo].cells[atribuicao.person + 1];
+
+                    celula.classList.add("estado-destaque");
+                }
+            });
         });
         trHead.appendChild(th);
     });
@@ -458,8 +694,13 @@ function desenharTabelaTarefas(periodos, tarefas, obterDadosCelulaTarefa) {
 
             if (infoCelula.classeEstado !== "estado-restrita") {
                 td.addEventListener("click", () => {
-                    // [Siqueira - models.js]: Marcar célula (idxPeriodo, idxTarefa) em edição (.estado-edicao) e ativar checkboxes nas Pessoas disponíveis
-                    UI.botoesEdicaoPlan.classList.remove("oculto");
+                    const indiceEvento = UI.selectEventoPlan.selectedIndex;
+                    const indiceData = UI.selectDataPlan.selectedIndex;
+
+                    carregarVistaInicial(indiceEvento, indiceData, {
+                        periodo: idxPeriodo,
+                        tarefa: idxTarefa
+                    });
                 });
             }
             tr.appendChild(td);
@@ -483,7 +724,34 @@ function desenharTabelaPessoas(periodos, pessoas, obterDadosCelulaPessoa) {
     pessoas.forEach((nomePessoa, idxPessoa) => {
         const th = criarElemento("th", "cabecalho-clicavel", nomePessoa);
         th.addEventListener("click", () => {
-            // [Siqueira - models.js]: Destacar a amarelo vibrante (.estado-destaque) as tarefas atribuídas a `idxPessoa`
+            const indiceEvento = UI.selectEventoPlan.selectedIndex;
+            const indiceData = UI.selectDataPlan.selectedIndex;
+            const evento = plannedEvents.getEvent(indiceEvento);
+
+            if (!evento || indiceData === -1) {
+                return;
+            }
+
+            // Remove os destaques anteriores
+            [UI.tabelaTarefas, UI.tabelaPessoas].forEach(tabela => {
+                tabela.querySelectorAll(".estado-destaque").forEach(celula => {
+                    celula.classList.remove("estado-destaque");
+                });
+            });
+
+            // Destaca as tarefas atribuídas à pessoa
+            periodos.forEach((periodo, idxPeriodo) => {
+                const atribuicao = evento.getAssignmentByPerson(
+                    indiceData, idxPeriodo, idxPessoa
+                );
+
+                if (atribuicao) {
+                    const celula = UI.tabelaTarefas.tBodies[0]
+                        .rows[idxPeriodo].cells[atribuicao.task + 1];
+
+                    celula.classList.add("estado-destaque");
+                }
+            });
         });
         trHead.appendChild(th);
     });
@@ -520,15 +788,41 @@ function desenharTabelaPessoas(periodos, pessoas, obterDadosCelulaPessoa) {
 /* ==========================================================================
 
    ========================================================================== */
-function carregarVistaInicial() {
-    if (typeof data === "undefined" || data.length === 0) return;
-    const ev = data[0];
+function carregarVistaInicial(indiceEvento = 0, indiceData = 0, edicao = null) {
+    celulaEmEdicao = edicao;
+    if (plannedEvents.events.length === 0) {
+        UI.selectEventoConfig.replaceChildren();
+        UI.selectEventoPlan.replaceChildren();
+        UI.selectDataPlan.replaceChildren();
+
+        UI.contentorNome.replaceChildren();
+        UI.contentorDatas.replaceChildren();
+        UI.contentorPeriodos.replaceChildren();
+        UI.contentorTarefas.replaceChildren();
+        UI.contentorPessoas.replaceChildren();
+        UI.contentorRestricoes.replaceChildren();
+
+        UI.tabelaTarefas.replaceChildren();
+        UI.tabelaPessoas.replaceChildren();
+        UI.botoesEdicaoPlan.classList.add("oculto");
+        
+        return;
+    }
+
+    const ev = plannedEvents.getEvent(indiceEvento);
+
+    if (!ev) return;
 
     [UI.selectEventoConfig, UI.selectEventoPlan].forEach((sel) => {
         sel.replaceChildren();
-        const opt = criarElemento("option", "", ev.description);
-        opt.value = 0;
-        sel.appendChild(opt);
+
+        plannedEvents.events.forEach((event, index) => {
+            const opt = criarElemento("option", "", event.description);
+            opt.value = index;
+            sel.appendChild(opt);
+        });
+
+        sel.value = indiceEvento;
     });
 
     UI.selectDataPlan.replaceChildren();
@@ -538,29 +832,130 @@ function carregarVistaInicial() {
         UI.selectDataPlan.appendChild(opt);
     });
 
+    UI.selectDataPlan.value = indiceData;
+    UI.botoesEdicaoPlan.classList.toggle(
+        "oculto", celulaEmEdicao === null
+    );
+
+    UI.contentorDatas.replaceChildren();
+    UI.contentorPeriodos.replaceChildren();
+    UI.contentorTarefas.replaceChildren();
+    UI.contentorPessoas.replaceChildren();
+    UI.contentorRestricoes.replaceChildren();
     renderizarNomeEvento(ev.description);
     ev.dates.forEach((d) => UI.contentorDatas.appendChild(criarEtiquetaEditavel(d, (e) => abrirFormularioData(d, e.target))));
     ev.periods.forEach((p) => UI.contentorPeriodos.appendChild(criarEtiquetaEditavel(p, (e) => abrirFormularioTexto(UI.contentorPeriodos, "periodo", p, e.target))));
     ev.tasks.forEach((t) => UI.contentorTarefas.appendChild(criarEtiquetaEditavel(`${t[0]} (${t[1]})`, (e) => abrirFormularioTarefa(t[0], t[1], e.target))));
     ev.persons.forEach((pes) => UI.contentorPessoas.appendChild(criarEtiquetaEditavel(pes, (e) => abrirFormularioTexto(UI.contentorPessoas, "pessoa", pes, e.target))));
+    ev.restrictions.forEach((r) => {
+        const partes = [];
+
+        if (r.date !== null) {
+            partes.push(ev.dates[r.date]);
+        }
+
+        if (r.period !== null) {
+            partes.push(ev.periods[r.period]);
+        }
+
+        if (r.task !== null) {
+            partes.push(ev.tasks[r.task][0]);
+        }
+
+        if (r.person !== null) {
+            partes.push(ev.persons[r.person]);
+        }
+
+        const etiqueta = criarEtiquetaEditavel(
+            partes.join(" | "),
+            (e) => abrirFormularioRestricao(r, e.currentTarget)
+        );
+
+        UI.contentorRestricoes.appendChild(etiqueta);
+    });
+
+    if (UI.selectDataPlan.selectedIndex === -1) {
+        UI.tabelaTarefas.replaceChildren();
+        UI.tabelaPessoas.replaceChildren();
+        return;
+    }
 
     const tarefasFormatadas = ev.tasks.map((t) => ({ nome: t[0], minimo: t[1] }));
 
     desenharTabelaTarefas(ev.periods, tarefasFormatadas, (idxPeriodo, idxTarefa) => {
-        const min = tarefasFormatadas[idxTarefa].minimo;
+        const atribuicoes = ev.getAssignmentsByTask(
+            indiceData, idxPeriodo, idxTarefa
+        );
+
+        const textoPessoas = atribuicoes.map(a =>
+            ev.persons[a.person]
+        ).join(", ");
+
+        let classeEstado;
+
+        if (ev.isRestricted(indiceData, idxPeriodo, idxTarefa, null)) {
+            classeEstado = "estado-restrita";
+        } else if (
+            celulaEmEdicao !== null &&
+            celulaEmEdicao.periodo === idxPeriodo &&
+            celulaEmEdicao.tarefa === idxTarefa
+        ) {
+            classeEstado = "estado-edicao";
+        } else if (ev.isTaskComplete(indiceData, idxPeriodo, idxTarefa)) {
+            classeEstado = "estado-completa";
+        } else {
+            classeEstado = "estado-incompleta";
+        }
+
         return {
-            textoPessoas: "",
-            classeEstado: min === 0 ? "estado-completa" : ""
+            textoPessoas: textoPessoas,
+            classeEstado: classeEstado
         };
     });
 
-    desenharTabelaPessoas(ev.periods, ev.persons, () => {
+    desenharTabelaPessoas(ev.periods, ev.persons, (idxPeriodo, idxPessoa) => {
+        const atribuicao = ev.getAssignmentByPerson(
+            indiceData, idxPeriodo, idxPessoa
+        );
+
+        const restrita = ev.isRestricted(
+            indiceData, idxPeriodo, null, idxPessoa
+        );
+
+        let mostrarCheckbox = false;
+        let selecionada = false;
+        let desativada = false;
+
+        // Verifica se o período está em edição
+        if (
+            celulaEmEdicao !== null &&
+            celulaEmEdicao.periodo === idxPeriodo &&
+            !restrita
+        ) {
+            const idxTarefa = celulaEmEdicao.tarefa;
+
+            // Verifica se a pessoa está atribuída à tarefa em edição
+            selecionada = atribuicao !== undefined &&
+                        atribuicao.task === idxTarefa;
+
+            // Mostra a checkbox se a pessoa estiver livre
+            // ou atribuída à tarefa em edição
+            mostrarCheckbox = !atribuicao || selecionada;
+
+            // Verifica se a pessoa pode ser atribuída à tarefa
+            desativada = !selecionada && !ev.canAssign(
+                indiceData, idxPeriodo, idxTarefa, idxPessoa
+            );
+        }
+
         return {
-            classeEstado: "",
-            mostrarCheckbox: false,
-            selecionada: false,
-            desativada: false,
-            nomeTarefaAtribuida: ""
+            classeEstado: restrita ? "estado-restrita" : "",
+            mostrarCheckbox: mostrarCheckbox,
+            selecionada: selecionada,
+            desativada: desativada,
+            nomeTarefaAtribuida: atribuicao
+                ? ev.tasks[atribuicao.task][0]
+                : ""
         };
     });
 }

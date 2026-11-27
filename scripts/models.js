@@ -1,6 +1,103 @@
 "use strict";
 
 /**
+ * Classe responsável pela gestão de uma coleção de eventos.
+ * @class
+ */
+class PlannedEvents {
+    #events;
+
+    constructor() {
+        this.#events = [];
+    }
+    
+    get events() {
+        return [...this.#events];
+    }
+
+    /**
+     * Obtém um evento através do seu índice.
+     * @param {number} index - Índice do evento.
+     * @returns {PlannedEvent|undefined} Evento encontrado, se existir.
+     */
+    getEvent(index) {
+        if(!Number.isInteger(index) || index < 0 || index >= this.#events.length){
+            return undefined;
+        }
+        return this.#events[index];
+    }
+
+    /**
+     * Adiciona um evento à coleção de eventos.
+     * @param {PlannedEvent} event - Evento a adicionar.
+     * @returns {boolean} Indica se o evento foi adicionado.
+     */
+    addEvent(event){
+        // Verifica se é um objecto do tipo Evento e se a restrição é válida
+        if (!(event instanceof PlannedEvent)) {
+            return false;
+        }
+
+        // Verifica se o objeto já existe na coleção
+        if (this.#events.includes(event)) {
+            return false;
+        }
+
+        this.#events.push(event);
+        return true;
+    }
+
+    removeEvent(index) {
+        if(!Number.isInteger(index) || index < 0 || index >= this.#events.length){
+            return false;
+        }
+
+        this.#events.splice(index,1);
+        return true;
+    }
+
+    /**
+     * Carrega os dados iniciais para a coleção de eventos.
+     * @param {Object[]} data - Lista de dados dos eventos.
+     */
+    loadData(data) {
+        for ( const eventData of data){
+            const event = new PlannedEvent(eventData.description);
+
+            for (const date of eventData.dates) {
+                event.addDate(date);
+            }
+
+            for (const period of eventData.periods) {
+                event.addPeriod(period);
+            }
+
+            for (const task of eventData.tasks) {
+                event.addTask(task[0], task[1]);
+            }
+
+            for (const person of eventData.persons) {
+                event.addPerson(person);
+            }
+
+            for (const restriction of eventData.restrictions) {
+                const newRestriction = new Restriction(
+                    restriction.date,
+                    restriction.period,
+                    restriction.task,
+                    restriction.person
+                );
+
+                event.addRestriction(newRestriction);
+            }
+
+            this.addEvent(event);
+        }
+    }
+
+}
+
+/**
  * Classe PlannedEvent
  * @class Objetos que representam eventos, permitindo gerir as suas datas, períodos, tarefas e pessoas
  */
@@ -35,6 +132,18 @@ class PlannedEvent {
         return this.#description;
     }
 
+    get periods() {
+        return [...this.#periods];
+    }
+
+    get tasks() {
+        return [...this.#tasks];
+    }
+
+    get persons() {
+        return [...this.#persons];
+    }
+
     /**
      * Obtém as datas associadas ao evento.
      * @returns {string[]} Lista das datas do evento.
@@ -49,6 +158,10 @@ class PlannedEvent {
      */
     get assignments() {
         return [...this.#assignments];
+    }
+
+    get restrictions() {
+        return [...this.#restrictions];
     }
 
     /**
@@ -92,7 +205,27 @@ class PlannedEvent {
             return false; 
         }
 
+        // Remove as atribuições associadas à data eliminada
+        this.#assignments = this.#assignments.filter(a => a.date !== index);
+
+        // Remove as restrições associadas à data eliminada
+        this.#restrictions = this.#restrictions.filter(r => r.date !== index);
+
         this.#dates.splice(index, 1);
+
+        // Atualiza os índices das datas nas atribuições
+        for (const assignment of this.#assignments) {
+            if (assignment.date > index) {
+                assignment.date--;
+            }
+        }
+
+        // Atualiza os índices das datas nas atribuições
+        for (const restriction of this.#restrictions) {
+            if (restriction.date > index) {
+                restriction.date--;
+            }
+        }
         return true;
     }
 
@@ -133,7 +266,29 @@ class PlannedEvent {
             return false;
         }
 
+        // Remove as atribuições associadas ao periodo eliminado
+        this.#assignments = this.#assignments.filter(a => a.period !== index);
+
+        // Remove as restrições associadas ao periodo eliminado
+        this.#restrictions = this.#restrictions.filter(r => r.period !== index);
+
+
         this.#periods.splice(index, 1);
+
+        // Atualiza os índices dos periodos nas atribuições
+        for (const assignment of this.#assignments) {
+            if (assignment.period > index) {
+                assignment.period--;
+            }
+        }
+
+        // Atualiza os índices dos periodos nas atribuições
+        for (const restriction of this.#restrictions) {
+            if (restriction.period > index) {
+                restriction.period--;
+            }
+        }
+
         return true;
     }
 
@@ -177,7 +332,28 @@ class PlannedEvent {
             return false;
         }
 
+        // Remove as atribuições associadas à tarefa eliminada
+        this.#assignments = this.#assignments.filter(a => a.task !== index);
+
+        // Remove as restrições associadas à tarefa eliminada
+        this.#restrictions = this.#restrictions.filter(r => r.task !== index);
+
         this.#tasks.splice(index, 1);
+        
+        // Atualiza os índices das tarefas nas atribuições
+        for (const assignment of this.#assignments) {
+            if (assignment.task > index) {
+                assignment.task--;
+            }
+        }
+
+        // Atualiza os índices das tarefas nas atribuições
+        for (const restriction of this.#restrictions) {
+            if (restriction.task > index) {
+                restriction.task--;
+            }
+        }
+
         return true;
     }
 
@@ -219,7 +395,28 @@ class PlannedEvent {
             return false; 
         }
 
+        // Remove as atribuições associadas à pessoa eliminada
+        this.#assignments = this.#assignments.filter(a => a.person !== index);
+
+        // Remove as restrições associadas à pessoa eliminada
+        this.#restrictions = this.#restrictions.filter(r => r.person !== index);
+
         this.#persons.splice(index, 1);
+
+        // Atualiza os índices das pessoas nas atribuições
+        for (const assignment of this.#assignments) {
+            if (assignment.person > index) {
+                assignment.person--;
+            }
+        }
+
+        // Atualiza os índices das pessoas nas atribuições
+        for (const restriction of this.#restrictions) {
+            if (restriction.person > index) {
+                restriction.person--;
+            }
+        }
+
         return true;
     }
 
@@ -274,6 +471,12 @@ class PlannedEvent {
         }
 
         this.#restrictions.push(restriction);
+
+        // Remove as atribuições que violam as restrições do evento
+        this.#assignments = this.#assignments.filter(a =>
+            !this.isRestricted(a.date, a.period, a.task, a.person)
+        );
+
         return true;
     }
 
@@ -348,6 +551,12 @@ class PlannedEvent {
         }
 
         this.#restrictions[index] = newRestriction;
+
+        // Remove as atribuições que violam as restrições do evento
+        this.#assignments = this.#assignments.filter(a =>
+            !this.isRestricted(a.date, a.period, a.task, a.person)
+        );
+
         return true;
     }
 
@@ -367,55 +576,218 @@ class PlannedEvent {
         return false;
     }
 
+
+    addAssignment(assignment){
+        // Verificar se o objeto é um objeto da classe Assignment
+        if (!(assignment instanceof Assignment) || !assignment.isValid()) {
+            return false;
+        }
+
+        // Verifica se os índices existem no evento
+        if (
+            assignment.date >= this.#dates.length ||
+            assignment.period >= this.#periods.length ||
+            assignment.task >= this.#tasks.length ||
+            assignment.person >= this.#persons.length
+        ) {
+            return false;
+        }
+
+        // Verifica se a pessoa já está atribuída a uma tarefa
+        // na mesma data e período
+        if (this.#assignments.some(a =>
+            a.date === assignment.date &&
+            a.period === assignment.period &&
+            a.person === assignment.person
+        )) {
+            return false;
+        }
+
+        // Verifica se existe alguma restrição à atribuição
+        if (this.isRestricted(
+            assignment.date,
+            assignment.period,
+            assignment.task,
+            assignment.person
+        )) {
+            return false;
+        }
+
+        this.#assignments.push(assignment);
+        return true;
+    }
+
+    /**
+     * Remove uma atribuição do evento.
+     * @param {Assignment} assignment - Atribuição a remover.
+     * @returns {boolean} true se a atribuição foi removida,
+     * false caso contrário.
+     */
+    removeAssignment(assignment){
+        // Verificar se o objeto é um objeto da classe Assignment
+        if (!(assignment instanceof Assignment) || !assignment.isValid()) {
+            return false;
+        }
+
+        const index = this.#assignments.findIndex(a => a.equals(assignment));
+
+        if (index === -1) {
+            return false;
+        }
+
+        this.#assignments.splice(index, 1);
+        return true;
+    }
+
+    canAssign(date, period, task, person) {
+        // Verifica se os índices existem na atribuição
+        if (
+            date >= this.#dates.length ||
+            period >= this.#periods.length ||
+            person >= this.#persons.length ||
+            task >= this.#tasks.length
+        ) {
+            return false;
+        }
+
+        // Verifica se a pessoa já está atribuída a uma tarefa na mesma data e período
+        if (this.#assignments.some(a =>
+            a.date === date &&
+            a.period === period &&
+            a.person === person
+        )) {
+            return false;   
+        }
+
+        // Verifica se existe alguma restrição
+        if (this.isRestricted(date, period, task, person)) {
+            return false;
+        }
+
+        const assignment = new Assignment(date, period, task, person);
+
+        if (!assignment.isValid()) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Obtém as atribuições de uma tarefa numa determinada data e período.
+     * @param {number} date - Índice da data.
+     * @param {number} period - Índice do período.
+     * @param {number} task - Índice da tarefa.
+     * @returns {Assignment[]} Lista de atribuições correspondentes.
+     */
+    getAssignmentsByTask(date, period, task) {
+        return this.#assignments.filter(a =>
+            a.date === date &&
+            a.period === period &&
+            a.task === task
+        );
+    }
+
+    /**
+     * Obtém a atribuição de uma pessoa numa determinada data e período.
+     * @param {number} date - Índice da data.
+     * @param {number} period - Índice do período.
+     * @param {number} person - Índice da pessoa.
+     * @returns {Assignment|undefined} Atribuição encontrada, se existir.
+     */
+    getAssignmentByPerson(date, period, person) {
+        return this.#assignments.find(a =>
+            a.date === date &&
+            a.period === period &&
+            a.person === person
+        );
+    }
+
+    /**
+     * Verifica se uma tarefa tem o número mínimo de pessoas atribuído.
+     * @param {number} date - Índice da data.
+     * @param {number} period - Índice do período.
+     * @param {number} task - Índice da tarefa.
+     * @returns {boolean} Indica se a tarefa está completa.
+     */
+    isTaskComplete(date, period, task) {
+        // Verifica se os índices são válidos
+        if (
+            !Number.isInteger(date) ||
+            !Number.isInteger(period) ||
+            !Number.isInteger(task) ||
+            date < 0 ||
+            period < 0 ||
+            task < 0 ||
+            date >= this.#dates.length ||
+            period >= this.#periods.length ||
+            task >= this.#tasks.length
+        ) {
+            return false;
+        }
+
+        return this.getAssignmentsByTask(date, period, task).length >= this.#tasks[task][1];
+    }
 }
 
 /**
- * Classe Restrictions
- * @class Objetos que representam uma restrição de um evento.
+ * Classe base que representa uma relação entre
+ * uma data, período, tarefa e pessoa de um evento.
+ * @class
  */
-class Restrictions {
+class EventRelation {
     #date;
     #period;
     #task;
     #person;
-    
-    constructor(date = null, period = null, task = null, person = null) {
+
+    constructor(date, period, task, person) {
         this.#date = date;
         this.#period = period;
         this.#task = task;
         this.#person = person;
     }
-    
-    /**
-     * Obtém o índice da data da restrição.
-     * @returns {number|null}
-     */
+
     get date() {
         return this.#date;
     }
 
-    /**
-     * Obtém o índice do período da restrição.
-     * @returns {number|null}
-     */
-    get period(){
+    get period() {
         return this.#period;
     }
 
-    /**
-     * Obtém o índice da tarefa da restrição.
-     * @returns {number|null}
-     */
-    get task(){
+    get task() {
         return this.#task;
     }
 
-    /**
-     * Obtém o índice da pessoa da restrição.
-     * @returns {number|null}
-     */
-    get person(){
+    get person() {
         return this.#person;
+    }
+
+    set date(value) {
+        this.#date = value;
+    }
+
+    set period(value) {
+        this.#period = value;
+    }
+
+    set task(value) {
+        this.#task = value;
+    }
+
+    set person(value) {
+        this.#person = value;
+    }
+}
+
+/**
+ * Classe Restriction
+ * @class Objetos que representam uma restrição de um evento.
+ */
+class Restriction extends EventRelation {
+    constructor(date = null, period = null, task = null, person = null) {
+        super(date, period, task, person);
     }
 
     /**
@@ -423,30 +795,30 @@ class Restrictions {
      * @returns {boolean} Indica se a restrição é válida.
      */
     isValid(){
-        if (this.#date === null &&
-            this.#period === null &&
-            this.#task === null &&
-            this.#person === null) {
+        if (this.date === null &&
+            this.period === null &&
+            this.task === null &&
+            this.person === null) {
             return false;
         }
 
-        if (this.#date !== null &&
-            (!Number.isInteger(this.#date) || this.#date < 0)) {
+        if (this.date !== null &&
+            (!Number.isInteger(this.date) || this.date < 0)) {
             return false;
         }
 
-        if (this.#period !== null &&
-            (!Number.isInteger(this.#period) || this.#period < 0)) {
+        if (this.period !== null &&
+            (!Number.isInteger(this.period) || this.period < 0)) {
             return false;
         }
 
-        if (this.#task !== null &&
-            (!Number.isInteger(this.#task) || this.#task < 0)) {
+        if (this.task !== null &&
+            (!Number.isInteger(this.task) || this.task < 0)) {
             return false;
         }
 
-        if (this.#person !== null &&
-            (!Number.isInteger(this.#person) || this.#person < 0)) {
+        if (this.person !== null &&
+            (!Number.isInteger(this.person) || this.person < 0)) {
             return false;
         }
 
@@ -464,10 +836,10 @@ class Restrictions {
             return false;
         }
 
-        if(this.#date === restriction.date && 
-            this.#period === restriction.period && 
-            this.#task === restriction.task && 
-            this.#person === restriction.person){
+        if(this.date === restriction.date && 
+            this.period === restriction.period && 
+            this.task === restriction.task && 
+            this.person === restriction.person){
             return true;
         }
 
@@ -483,19 +855,19 @@ class Restrictions {
      * @returns {boolean} Indica se a restrição se aplica.
      */
     matches(date, period, task, person) {
-        if (this.#date !== null && this.#date !== date) {
+        if (this.date !== null && this.date !== date) {
             return false;
         }
 
-        if (this.#period !== null && this.#period !== period) {
+        if (this.period !== null && this.period !== period) {
             return false;
         }
 
-        if (this.#task !== null && this.#task !== task) {
+        if (this.task !== null && this.task !== task) {
             return false;
         }
 
-        if (this.#person !== null && this.#person !== person) {
+        if (this.person !== null && this.person !== person) {
             return false;
         }
 
@@ -509,49 +881,10 @@ class Restrictions {
  * @class Objetos que representam a atribuição de uma pessoa
  * a uma tarefa, numa determinada data e período.
  */
-class Assignment {
-    #date;
-    #period;
-    #task;
-    #person;
-    
+class Assignment extends EventRelation {
+
     constructor(date, period, task, person) {
-        this.#date = date;
-        this.#period = period;
-        this.#task = task;
-        this.#person = person;
-    }
-    
-    /**
-     * Obtém o índice da data da atribuição.
-     * @returns {number}
-     */
-    get date() {
-        return this.#date;
-    }
-
-    /**
-     * Obtém o índice do período da atribuição.
-     * @returns {number}
-     */
-    get period(){
-        return this.#period;
-    }
-
-    /**
-     * Obtém o índice da tarefa da atribuição.
-     * @returns {number}
-     */
-    get task(){
-        return this.#task;
-    }
-
-    /**
-     * Obtém o índice da pessoa da atribuição.
-     * @returns {number}
-     */
-    get person(){
-        return this.#person;
+        super(date, period, task, person);
     }
 
     /**
@@ -559,19 +892,19 @@ class Assignment {
      * @returns {boolean} Indica se a atribuição é válida.
      */
     isValid(){
-        if (!Number.isInteger(this.#date) || this.#date < 0) {
+        if (!Number.isInteger(this.date) || this.date < 0) {
             return false;
         }
 
-        if (!Number.isInteger(this.#period) || this.#period < 0) {
+        if (!Number.isInteger(this.period) || this.period < 0) {
             return false;
         }
 
-        if (!Number.isInteger(this.#task) || this.#task < 0) {
+        if (!Number.isInteger(this.task) || this.task < 0) {
             return false;
         }
 
-        if (!Number.isInteger(this.#person) || this.#person < 0) {
+        if (!Number.isInteger(this.person) || this.person < 0) {
             return false;
         }
 
@@ -589,10 +922,10 @@ class Assignment {
             return false;
         }
 
-        if(this.#date === assignment.date && 
-            this.#period === assignment.period && 
-            this.#task === assignment.task && 
-            this.#person === assignment.person){
+        if(this.date === assignment.date && 
+            this.period === assignment.period && 
+            this.task === assignment.task && 
+            this.person === assignment.person){
             return true;
         }
 
