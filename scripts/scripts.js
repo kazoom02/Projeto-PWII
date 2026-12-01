@@ -1,6 +1,7 @@
 "use strict";
 let plannedEvents;
 let celulaEmEdicao = null;
+let emEdicaoConfig = false;
 
 function criarElemento(tag, classe = "", texto = "") {
     const el = document.createElement(tag);
@@ -17,6 +18,7 @@ const UI = {
     seccaoPlaneamento: null,
     seccaoConfiguracao: null,
     selectEventoConfig: null,
+    barraAcoesEvento: null,
     selectEventoPlan: null,
     selectDataPlan: null,
     painelDetalhesConfig: null,
@@ -62,6 +64,10 @@ function iniciarInterface() {
 }
 
 function alternarEcra(ecraDestino, btnAtivo, btnInativo) {
+    if (emEdicaoConfig) {
+        return;
+    }
+
     btnAtivo.classList.add("ativo");
     btnInativo.classList.remove("ativo");
 
@@ -84,7 +90,117 @@ function alternarEcra(ecraDestino, btnAtivo, btnInativo) {
 }
 
 /* ==========================================================================
+   BLOQUEIO DE CAIXAS NA CONFIGURAÇÃO E JANELA DE CONFIRMAÇÃO
+   ========================================================================== */
+function bloquearEdicaoConfig(formAtivo) {
+    emEdicaoConfig = true;
 
+    // Bloqueia o seletor de eventos e os botões de criar/apagar evento
+    UI.selectEventoConfig.classList.add("bloqueado");
+    UI.selectEventoConfig.disabled = true;
+
+    UI.barraAcoesEvento.classList.add("bloqueado");
+    UI.barraAcoesEvento.querySelectorAll("button").forEach(btn => {
+        btn.disabled = true;
+    });
+
+    // Bloqueia todas as outras boxes e os restantes itens da box atual
+    const todasCaixas = UI.painelDetalhesConfig.querySelectorAll(".caixa-itens");
+    todasCaixas.forEach((caixa) => {
+        if (caixa.contains(formAtivo)) {
+            // Na box atual, desativa o botão '+' e os outros itens não selecionados
+            const btnMais = caixa.querySelector(":scope > .btn-icone");
+            if (btnMais) {
+                btnMais.classList.add("bloqueado");
+                btnMais.disabled = true;
+            }
+            caixa.querySelectorAll(".item-config").forEach((item) => {
+                item.classList.add("item-bloqueado");
+            });
+        } else {
+            // Nas restantes boxes, bloqueia a caixa inteira
+            caixa.classList.add("caixa-bloqueada");
+            caixa.querySelectorAll("button").forEach((btn) => {
+                btn.disabled = true;
+            });
+        }
+    });
+}
+
+function desbloquearEdicaoConfig() {
+    emEdicaoConfig = false;
+
+    if (!UI.selectEventoConfig) return;
+
+    UI.selectEventoConfig.classList.remove("bloqueado");
+    UI.selectEventoConfig.disabled = false;
+
+    UI.barraAcoesEvento.classList.remove("bloqueado");
+    UI.barraAcoesEvento.querySelectorAll("button").forEach(btn => {
+        btn.disabled = false;
+    });
+
+    const todasCaixas = UI.painelDetalhesConfig.querySelectorAll(".caixa-itens");
+    todasCaixas.forEach((caixa) => {
+        caixa.classList.remove("caixa-bloqueada");
+        const btnMais = caixa.querySelector(":scope > .btn-icone");
+        if (btnMais) {
+            btnMais.classList.remove("bloqueado");
+            btnMais.disabled = false;
+        }
+        caixa.querySelectorAll(".item-config").forEach((item) => {
+            item.classList.remove("item-bloqueado");
+        });
+        caixa.querySelectorAll("button").forEach((btn) => {
+            btn.disabled = false;
+        });
+    });
+}
+
+function mostrarConfirmacaoApagarEvento(aoConfirmar) {
+    const sobreposicao = criarElemento("div", "modal-sobreposicao");
+    const caixa = criarElemento("div", "modal-caixa");
+
+    const mensagem = criarElemento(
+        "p",
+        "modal-mensagem",
+        "Tem a certeza que deseja apagar este evento?"
+    );
+
+    const botoes = criarElemento("div", "modal-botoes");
+    const btnSim = criarElemento("button", "btn-modal-sim", "Sim");
+    const btnNao = criarElemento("button", "btn-modal-nao", "Não");
+
+    btnSim.type = "button";
+    btnNao.type = "button";
+
+    const fecharModal = () => {
+        sobreposicao.remove();
+    };
+
+    btnSim.addEventListener("click", () => {
+        fecharModal();
+        aoConfirmar();
+    });
+
+    btnNao.addEventListener("click", fecharModal);
+
+    sobreposicao.addEventListener("click", (e) => {
+        if (e.target === sobreposicao) {
+            fecharModal();
+        }
+    });
+
+    botoes.append(btnSim, btnNao);
+    caixa.append(mensagem, botoes);
+    sobreposicao.appendChild(caixa);
+    document.body.appendChild(sobreposicao);
+
+    btnNao.focus();
+}
+
+/* ==========================================================================
+   ECRÃ DE CONFIGURAÇÃO
    ========================================================================== */
 function construirEcraConfiguracao() {
     const seccao = criarElemento("section", "seccao");
@@ -96,13 +212,14 @@ function construirEcraConfiguracao() {
         carregarVistaInicial(indiceEvento);
     });
 
-    const barraAcoes = criarElemento("div", "barra-acoes-evento");
+    UI.barraAcoesEvento = criarElemento("div", "barra-acoes-evento");
     
     const divCriar = criarElemento("div", "separador");
     const btnCriarEvento = criarElemento("button", "btn-icone", "+");
     btnCriarEvento.title = "Criar novo evento";
     btnCriarEvento.addEventListener("click", () => {
-        abrirInputNomeEvento("",true);
+        if (emEdicaoConfig) return;
+        abrirInputNomeEvento("", true);
     });
     divCriar.appendChild(btnCriarEvento);
 
@@ -110,15 +227,21 @@ function construirEcraConfiguracao() {
     const btnApagarEvento = criarElemento("button", "btn-icone", "🗑️");
     btnApagarEvento.title = "Apagar evento";
     btnApagarEvento.addEventListener("click", () => {
+        if (emEdicaoConfig) return;
         const indiceEvento = UI.selectEventoConfig.selectedIndex;
-
-        if (plannedEvents.removeEvent(indiceEvento)) {
-            carregarVistaInicial();
+        if (indiceEvento === -1 || !plannedEvents.getEvent(indiceEvento)) {
+            return;
         }
+
+        mostrarConfirmacaoApagarEvento(() => {
+            if (plannedEvents.removeEvent(indiceEvento)) {
+                carregarVistaInicial();
+            }
+        });
     });
     divApagar.appendChild(btnApagarEvento);
 
-    barraAcoes.append(divCriar, divApagar);
+    UI.barraAcoesEvento.append(divCriar, divApagar);
 
     UI.painelDetalhesConfig = criarElemento("div");
 
@@ -149,7 +272,7 @@ function construirEcraConfiguracao() {
         linhaRestricoes
     );
 
-    seccao.append(titulo, UI.selectEventoConfig, barraAcoes, UI.painelDetalhesConfig);
+    seccao.append(titulo, UI.selectEventoConfig, UI.barraAcoesEvento, UI.painelDetalhesConfig);
     return seccao;
 }
 
@@ -162,7 +285,10 @@ function criarLinhaConfig(textoLabel, contentorLista, callbackBotaoMais) {
 
     if (callbackBotaoMais) {
         const btnMais = criarElemento("button", "btn-icone", "+");
-        btnMais.addEventListener("click", callbackBotaoMais);
+        btnMais.addEventListener("click", () => {
+            if (emEdicaoConfig) return;
+            callbackBotaoMais();
+        });
         caixa.appendChild(btnMais);
     }
 
@@ -176,11 +302,16 @@ function renderizarNomeEvento(nomeAtual) {
     UI.contentorNome.replaceChildren();
     const spanNome = criarElemento("span", "item-config", nomeAtual || "<indicar nome>");
     spanNome.title = '"Clique" para editar';
-    spanNome.addEventListener("click", () => abrirInputNomeEvento(nomeAtual));
+    spanNome.addEventListener("click", () => {
+        if (emEdicaoConfig) return;
+        abrirInputNomeEvento(nomeAtual);
+    });
     UI.contentorNome.appendChild(spanNome);
 }
 
 function abrirInputNomeEvento(valorInicial = "", novoEvento = false) {
+    if (emEdicaoConfig) return;
+
     UI.contentorNome.replaceChildren();
     const form = criarElemento("div", "form-inline");
     const input = criarElemento("input", "input-inline");
@@ -188,50 +319,68 @@ function abrirInputNomeEvento(valorInicial = "", novoEvento = false) {
     input.value = valorInicial;
     input.placeholder = "Nome do evento...";
 
-    const btnCancelar = criarElemento("button", "btn-icone", "🚫");
-    btnCancelar.addEventListener("click", () => {
-        const evento = plannedEvents.getEvent(
-            Number(UI.selectEventoConfig.value)
-        );
+    const btnGuardar = criarElemento("button", "btn-icone", "✅");
+    btnGuardar.type = "button";
+    btnGuardar.title = "Guardar";
 
+    const btnCancelar = criarElemento("button", "btn-icone", "🚫");
+    btnCancelar.type = "button";
+    btnCancelar.title = "Cancelar";
+    btnCancelar.addEventListener("click", () => {
+        const indiceAtual = Number(UI.selectEventoConfig.value);
+        const evento = plannedEvents.getEvent(indiceAtual);
+
+        desbloquearEdicaoConfig();
         renderizarNomeEvento(evento ? evento.description : "");
     });
 
-    input.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && input.value.trim() !== "") {
-            const novoNome = input.value.trim();
+    const guardarNome = () => {
+        if (input.value.trim() === "") return;
+        const novoNome = input.value.trim();
 
-            if (novoEvento) {
-                const evento = new PlannedEvent(novoNome);
+        if (novoEvento) {
+            const evento = new PlannedEvent(novoNome);
 
-                if (plannedEvents.addEvent(evento)) {
-                    carregarVistaInicial(plannedEvents.events.length - 1);
-                }
-            } else {
-                const indiceEvento = Number(UI.selectEventoConfig.value);
-                const evento = plannedEvents.getEvent(indiceEvento);
-
-                if (evento) {
-                    evento.description = novoNome;
-                    carregarVistaInicial(indiceEvento);
-                }
+            if (plannedEvents.addEvent(evento)) {
+                carregarVistaInicial(plannedEvents.events.length - 1);
             }
+        } else {
+            const indiceEvento = Number(UI.selectEventoConfig.value);
+            const evento = plannedEvents.getEvent(indiceEvento);
+
+            if (evento) {
+                evento.description = novoNome;
+                carregarVistaInicial(indiceEvento);
+            }
+        }
+    };
+
+    btnGuardar.addEventListener("click", guardarNome);
+    input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            guardarNome();
         }
     });
 
-    form.append(input, btnCancelar);
+    form.append(input, btnGuardar, btnCancelar);
     UI.contentorNome.appendChild(form);
+    bloquearEdicaoConfig(form);
     input.focus();
 }
 
 function criarEtiquetaEditavel(textoVisivel, aoClicarParaEditar) {
     const item = criarElemento("span", "item-config", textoVisivel);
     item.title = '"Clique" para editar';
-    item.addEventListener("click", aoClicarParaEditar);
+    item.addEventListener("click", (e) => {
+        if (emEdicaoConfig) return;
+        aoClicarParaEditar(e);
+    });
     return item;
 }
 
 function abrirFormularioData(valorAntigo = null, elementoSubstituir = null) {
+    if (emEdicaoConfig) return;
+
     const form = criarElemento("div", "form-inline");
     const inputData = criarElemento("input", "input-inline");
     const indiceEvento = UI.selectEventoConfig.selectedIndex;
@@ -244,15 +393,47 @@ function abrirFormularioData(valorAntigo = null, elementoSubstituir = null) {
     inputData.type = "date";
     if (valorAntigo) inputData.value = valorAntigo;
 
+    const btnGuardar = criarElemento("button", "btn-icone", "✅");
+    btnGuardar.type = "button";
+    btnGuardar.title = "Guardar";
+
     const btnCancelar = criarElemento("button", "btn-icone", "🚫");
+    btnCancelar.type = "button";
+    btnCancelar.title = "Cancelar";
     btnCancelar.addEventListener("click", () => {
         carregarVistaInicial(indiceEvento);
     });
 
-    form.append(inputData, btnCancelar);
+    const guardarData = () => {
+        if (!inputData.value) return;
+        let sucesso;
+
+        if (valorAntigo === null) {
+            sucesso = evento.addDate(inputData.value);
+        } else {
+            sucesso = evento.updateDate(valorAntigo, inputData.value);
+        }
+
+        if (sucesso) {
+            carregarVistaInicial(indiceEvento);
+        } else {
+            alert("Não foi possível guardar a data.");
+        }
+    };
+
+    btnGuardar.addEventListener("click", guardarData);
+    inputData.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            guardarData();
+        }
+    });
+
+    form.append(inputData, btnGuardar, btnCancelar);
 
     if (valorAntigo) {
         const btnApagar = criarElemento("button", "btn-icone", "🗑️");
+        btnApagar.type = "button";
+        btnApagar.title = "Apagar";
 
         btnApagar.addEventListener("click", () => {
             if (evento.removeDate(valorAntigo)) {
@@ -263,33 +444,18 @@ function abrirFormularioData(valorAntigo = null, elementoSubstituir = null) {
         form.appendChild(btnApagar);
     }
 
-    inputData.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && inputData.value) {
-            let sucesso;
-
-            if (valorAntigo === null) {
-                sucesso = evento.addDate(inputData.value);
-            } else {
-                sucesso = evento.updateDate(valorAntigo, inputData.value);
-            }
-
-            if (sucesso) {
-                carregarVistaInicial(indiceEvento);
-            } else {
-                alert("Não foi possível guardar a data.");
-            }
-        }
-    });
-
     if (elementoSubstituir) {
         UI.contentorDatas.replaceChild(form, elementoSubstituir);
     } else {
         UI.contentorDatas.appendChild(form);
     }
+    bloquearEdicaoConfig(form);
     inputData.focus();
 }
 
 function abrirFormularioTexto(contentor, tipo, valorAntigo = null, elementoSubstituir = null) {
+    if (emEdicaoConfig) return;
+
     const form = criarElemento("div", "form-inline");
     const input = criarElemento("input", "input-inline");
     const indiceEvento = UI.selectEventoConfig.selectedIndex;
@@ -302,15 +468,56 @@ function abrirFormularioTexto(contentor, tipo, valorAntigo = null, elementoSubst
     input.type = "text";
     if (valorAntigo) input.value = valorAntigo;
 
+    const btnGuardar = criarElemento("button", "btn-icone", "✅");
+    btnGuardar.type = "button";
+    btnGuardar.title = "Guardar";
+
     const btnCancelar = criarElemento("button", "btn-icone", "🚫");
+    btnCancelar.type = "button";
+    btnCancelar.title = "Cancelar";
     btnCancelar.addEventListener("click", () => {
         carregarVistaInicial(indiceEvento);
     });
 
-    form.append(input, btnCancelar);
+    const guardarTexto = () => {
+        if (input.value.trim() === "") return;
+        const novoValor = input.value.trim();
+        let sucesso = false;
+
+        if (tipo === "periodo") {
+            if (valorAntigo === null) {
+                sucesso = evento.addPeriod(novoValor);
+            } else {
+                sucesso = evento.updatePeriod(valorAntigo, novoValor);
+            }
+        } else if (tipo === "pessoa") {
+            if (valorAntigo === null) {
+                sucesso = evento.addPerson(novoValor);
+            } else {
+                sucesso = evento.updatePerson(valorAntigo, novoValor);
+            }
+        }
+
+        if (sucesso) {
+            carregarVistaInicial(indiceEvento);
+        } else {
+            alert("Não foi possível guardar o valor.");
+        }
+    };
+
+    btnGuardar.addEventListener("click", guardarTexto);
+    input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            guardarTexto();
+        }
+    });
+
+    form.append(input, btnGuardar, btnCancelar);
 
     if (valorAntigo) {
         const btnApagar = criarElemento("button", "btn-icone", "🗑️");
+        btnApagar.type = "button";
+        btnApagar.title = "Apagar";
         btnApagar.addEventListener("click", () => {
             let sucesso = false;
 
@@ -327,42 +534,18 @@ function abrirFormularioTexto(contentor, tipo, valorAntigo = null, elementoSubst
         form.appendChild(btnApagar);
     }
 
-    input.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && input.value.trim() !== "") {
-            const novoValor = input.value.trim();
-            let sucesso = false;
-
-            if (tipo === "periodo") {
-                if (valorAntigo === null) {
-                    sucesso = evento.addPeriod(novoValor);
-                } else {
-                    sucesso = evento.updatePeriod(valorAntigo, novoValor);
-                }
-            } else if (tipo === "pessoa") {
-                if (valorAntigo === null) {
-                    sucesso = evento.addPerson(novoValor);
-                } else {
-                    sucesso = evento.updatePerson(valorAntigo, novoValor);
-                }
-            }
-
-            if (sucesso) {
-                carregarVistaInicial(indiceEvento);
-            } else {
-                alert("Não foi possível guardar o valor.");
-            }
-        }
-    });
-
     if (elementoSubstituir) {
         contentor.replaceChild(form, elementoSubstituir);
     } else {
         contentor.appendChild(form);
     }
+    bloquearEdicaoConfig(form);
     input.focus();
 }
 
 function abrirFormularioTarefa(nomeAntigo = "", minAntigo = 1, elementoSubstituir = null) {
+    if (emEdicaoConfig) return;
+
     const form = criarElemento("div", "form-inline");
     const inputNome = criarElemento("input", "input-inline");
     const indiceEvento = UI.selectEventoConfig.selectedIndex;
@@ -381,15 +564,56 @@ function abrirFormularioTarefa(nomeAntigo = "", minAntigo = 1, elementoSubstitui
     inputMin.min = "0";
     inputMin.value = minAntigo;
 
+    const btnGuardar = criarElemento("button", "btn-icone", "✅");
+    btnGuardar.type = "button";
+    btnGuardar.title = "Guardar";
+
     const btnCancelar = criarElemento("button", "btn-icone", "🚫");
+    btnCancelar.type = "button";
+    btnCancelar.title = "Cancelar";
     btnCancelar.addEventListener("click", () => {
         carregarVistaInicial(indiceEvento);
     });
 
-    form.append(inputNome, inputMin, btnCancelar);
+    const guardarTarefa = () => {
+        if (inputNome.value.trim() === "") return;
+        const nome = inputNome.value.trim();
+        const minPessoas = inputMin.valueAsNumber;
+
+        if (!Number.isInteger(minPessoas) || minPessoas < 0) {
+            alert("Número mínimo de pessoas inválido.");
+            return;
+        }
+
+        let sucesso;
+
+        if (nomeAntigo === "") {
+            sucesso = evento.addTask(nome, minPessoas);
+        } else {
+            sucesso = evento.updateTask(nomeAntigo, nome, minPessoas);
+        }
+
+        if (sucesso) {
+            carregarVistaInicial(indiceEvento);
+        } else {
+            alert("Não foi possível guardar a tarefa.");
+        }
+    };
+
+    btnGuardar.addEventListener("click", guardarTarefa);
+    inputNome.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") guardarTarefa();
+    });
+    inputMin.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") guardarTarefa();
+    });
+
+    form.append(inputNome, inputMin, btnGuardar, btnCancelar);
 
     if (nomeAntigo) {
         const btnApagar = criarElemento("button", "btn-icone", "🗑️");
+        btnApagar.type = "button";
+        btnApagar.title = "Apagar";
         btnApagar.addEventListener("click", () => {
             if (evento.removeTask(nomeAntigo)) {
                 carregarVistaInicial(indiceEvento);
@@ -398,44 +622,18 @@ function abrirFormularioTarefa(nomeAntigo = "", minAntigo = 1, elementoSubstitui
         form.appendChild(btnApagar);
     }
 
-    const gravarTarefa = (e) => {
-        if (e.key === "Enter" && inputNome.value.trim() !== "") {
-            const nome = inputNome.value.trim();
-            const minPessoas = inputMin.valueAsNumber;
-
-            if (!Number.isInteger(minPessoas) || minPessoas < 0) {
-                alert("Número mínimo de pessoas inválido.");
-                return;
-            }
-
-            let sucesso;
-
-            if (nomeAntigo === "") {
-                sucesso = evento.addTask(nome, minPessoas);
-            } else {
-                sucesso = evento.updateTask(nomeAntigo, nome, minPessoas);
-            }
-
-            if (sucesso) {
-                carregarVistaInicial(indiceEvento);
-            } else {
-                alert("Não foi possível guardar a tarefa.");
-            }
-        }
-    };
-
-    inputNome.addEventListener("keydown", gravarTarefa);
-    inputMin.addEventListener("keydown", gravarTarefa);
-
     if (elementoSubstituir) {
         UI.contentorTarefas.replaceChild(form, elementoSubstituir);
     } else {
         UI.contentorTarefas.appendChild(form);
     }
+    bloquearEdicaoConfig(form);
     inputNome.focus();
 }
 
 function abrirFormularioRestricao(restricaoAntiga = null, elementoSubstituir = null) {
+    if (emEdicaoConfig) return;
+
     const indiceEvento = UI.selectEventoConfig.selectedIndex;
     const evento = plannedEvents.getEvent(indiceEvento);
 
@@ -464,45 +662,57 @@ function abrirFormularioRestricao(restricaoAntiga = null, elementoSubstituir = n
         selPessoa.value = restricaoAntiga.person ?? "";
     }
 
+    const btnGuardar = criarElemento("button", "btn-icone", "✅");
+    btnGuardar.type = "button";
+    btnGuardar.title = "Guardar";
+
     const btnCancelar = criarElemento("button", "btn-icone", "🚫");
+    btnCancelar.type = "button";
+    btnCancelar.title = "Cancelar";
     btnCancelar.addEventListener("click", () => {
         carregarVistaInicial(indiceEvento);
     });
 
-    const gravarRestricao = (e) => {
-        if (e.key === "Enter") {
-            const novaRestricao = new Restriction(
-                selData.value === "" ? null : Number(selData.value),
-                selPeriodo.value === "" ? null : Number(selPeriodo.value),
-                selTarefa.value === "" ? null : Number(selTarefa.value),
-                selPessoa.value === "" ? null : Number(selPessoa.value)
+    const guardarRestricao = () => {
+        const novaRestricao = new Restriction(
+            selData.value === "" ? null : Number(selData.value),
+            selPeriodo.value === "" ? null : Number(selPeriodo.value),
+            selTarefa.value === "" ? null : Number(selTarefa.value),
+            selPessoa.value === "" ? null : Number(selPessoa.value)
+        );
+
+        let sucesso;
+
+        if (restricaoAntiga === null) {
+            sucesso = evento.addRestriction(novaRestricao);
+        } else {
+            sucesso = evento.updateRestriction(
+                restricaoAntiga, novaRestricao
             );
+        }
 
-            let sucesso;
-
-            if (restricaoAntiga === null) {
-                sucesso = evento.addRestriction(novaRestricao);
-            } else {
-                sucesso = evento.updateRestriction(
-                    restricaoAntiga, novaRestricao
-                );
-            }
-
-            if (sucesso) {
-                carregarVistaInicial(indiceEvento);
-            } else {
-                alert("Não foi possível guardar a restrição.");
-            }
+        if (sucesso) {
+            carregarVistaInicial(indiceEvento);
+        } else {
+            alert("Não foi possível guardar a restrição.");
         }
     };
 
+    btnGuardar.addEventListener("click", guardarRestricao);
     [selData, selPeriodo, selTarefa, selPessoa].forEach((sel) => {
-        sel.addEventListener("keydown", gravarRestricao);
+        sel.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                guardarRestricao();
+            }
+        });
     });
 
-    form.append(selData, selPeriodo, selTarefa, selPessoa, btnCancelar);
+    form.append(selData, selPeriodo, selTarefa, selPessoa, btnGuardar, btnCancelar);
+
     if (restricaoAntiga !== null) {
         const btnApagar = criarElemento("button", "btn-icone", "🗑️");
+        btnApagar.type = "button";
+        btnApagar.title = "Apagar";
 
         btnApagar.addEventListener("click", () => {
             if (evento.removeRestriction(restricaoAntiga)) {
@@ -518,6 +728,7 @@ function abrirFormularioRestricao(restricaoAntiga = null, elementoSubstituir = n
     } else {
         UI.contentorRestricoes.appendChild(form);
     }
+    bloquearEdicaoConfig(form);
     selData.focus();
 }
 
@@ -536,7 +747,7 @@ function criarSelectOpcoes(listaItens) {
 }
 
 /* ==========================================================================
-   
+   ECRÃ DE PLANEAMENTO
    ========================================================================== */
 function construirEcraPlaneamento() {
     const seccao = criarElemento("section", "seccao");
@@ -637,7 +848,7 @@ function construirEcraPlaneamento() {
 }
 
 /**
- * Desenha a Grelha de Tarefas. O colega chama esta função passando os dados do models.js.
+ * Desenha a Grelha de Tarefas.
  */
 function desenharTabelaTarefas(periodos, tarefas, obterDadosCelulaTarefa) {
     UI.tabelaTarefas.replaceChildren();
@@ -712,7 +923,7 @@ function desenharTabelaTarefas(periodos, tarefas, obterDadosCelulaTarefa) {
 }
 
 /**
- * Desenha a Grelha de Pessoas. O colega chama esta função passando os dados do models.js.
+ * Desenha a Grelha de Pessoas.
  */
 function desenharTabelaPessoas(periodos, pessoas, obterDadosCelulaPessoa) {
     UI.tabelaPessoas.replaceChildren();
@@ -786,10 +997,12 @@ function desenharTabelaPessoas(periodos, pessoas, obterDadosCelulaPessoa) {
 }
 
 /* ==========================================================================
-
+   ATUALIZAÇÃO GERAL DA VISTA
    ========================================================================== */
 function carregarVistaInicial(indiceEvento = 0, indiceData = 0, edicao = null) {
+    desbloquearEdicaoConfig();
     celulaEmEdicao = edicao;
+
     if (plannedEvents.events.length === 0) {
         UI.selectEventoConfig.replaceChildren();
         UI.selectEventoPlan.replaceChildren();
