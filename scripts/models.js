@@ -375,7 +375,7 @@ class PlannedEvent {
         // Verifica se é uma designação válida
         if (period.toLowerCase() === "manhã" ||
             period.toLowerCase() === "manha" ||
-            period === "tarde") {
+            period.toLocaleLowerCase() === "tarde") {
             return true;
         }
 
