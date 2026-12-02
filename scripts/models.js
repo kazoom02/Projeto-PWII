@@ -7,10 +7,18 @@
 class PlannedEvents {
     #events;
 
+    /**
+     * @constructs PlannedEvents
+     * Inicializa uma coleção de eventos vazia.
+     */
     constructor() {
         this.#events = [];
     }
     
+    /**
+     * Obtém os eventos da coleção.
+     * @returns {PlannedEvent[]} Lista dos eventos.
+     */
     get events() {
         return [...this.#events];
     }
@@ -33,7 +41,7 @@ class PlannedEvents {
      * @returns {boolean} Indica se o evento foi adicionado.
      */
     addEvent(event){
-        // Verifica se é um objecto do tipo Evento e se a restrição é válida
+        // Verifica se o objeto é do tipo PlannedEvent
         if (!(event instanceof PlannedEvent)) {
             return false;
         }
@@ -47,6 +55,11 @@ class PlannedEvents {
         return true;
     }
 
+    /**
+     * Remove um evento da coleção através do seu índice.
+     * @param {number} index - Índice do evento a remover.
+     * @returns {boolean} Indica se o evento foi removido.
+     */
     removeEvent(index) {
         if(!Number.isInteger(index) || index < 0 || index >= this.#events.length){
             return false;
@@ -132,14 +145,26 @@ class PlannedEvent {
         return this.#description;
     }
 
+    /**
+     * Obtém os períodos associados ao evento.
+     * @returns {string[]} Lista dos períodos do evento.
+     */
     get periods() {
         return [...this.#periods];
     }
 
+    /**
+     * Obtém as tarefas associadas ao evento.
+     * @returns {Array<Array<string|number>>} Lista das tarefas e respetivo número mínimo de pessoas.
+     */
     get tasks() {
         return [...this.#tasks];
     }
 
+    /**
+     * Obtém as pessoas associadas ao evento.
+     * @returns {string[]} Lista das pessoas do evento.
+     */
     get persons() {
         return [...this.#persons];
     }
@@ -160,6 +185,10 @@ class PlannedEvent {
         return [...this.#assignments];
     }
 
+    /**
+     * Obtém as restrições associadas ao evento.
+     * @returns {Restriction[]} Lista das restrições do evento.
+     */
     get restrictions() {
         return [...this.#restrictions];
     }
@@ -181,10 +210,10 @@ class PlannedEvent {
     /**
      * Adiciona uma data ao evento, caso ainda não exista.
      * @param {string} date - Data a adicionar ao evento.
-     * @returns {boolean} true se a data foi adicionada, false se já existia.
+     * @returns {boolean} Indica se a data foi adicionada.
      */
     addDate(date) {
-        // Verfica se a data não é nula
+        // Verifica se a data foi indicada e se já existe no array
         if (!date || this.#dates.includes(date)) {
             return false;
         }
@@ -220,7 +249,7 @@ class PlannedEvent {
             }
         }
 
-        // Atualiza os índices das datas nas atribuições
+        // Atualiza os índices das datas nas restrições
         for (const restriction of this.#restrictions) {
             if (restriction.date > index) {
                 restriction.date--;
@@ -229,6 +258,12 @@ class PlannedEvent {
         return true;
     }
 
+    /**
+     * Atualiza uma data do evento.
+     * @param {string} oldDate - Data a alterar.
+     * @param {string} newDate - Nova data.
+     * @returns {boolean} Indica se a operação foi bem-sucedida.
+     */
     updateDate(oldDate, newDate) {
         if (!this.#dates.includes(oldDate) || !newDate){
             return false;
@@ -247,10 +282,15 @@ class PlannedEvent {
         return true;
     }
 
-    // ------------- Periodos 
+    // ------------- Períodos
 
+    /**
+     * Adiciona um período ao evento, caso ainda não exista.
+     * @param {string} period - Período a adicionar ao evento.
+     * @returns {boolean} Indica se o período foi adicionado.
+     */
     addPeriod(period) {
-        // Verfica se o período não é nulo
+        // Verifica se o período foi indicado e se já existe no array
         if (!period || this.#periods.includes(period)) {
             return false;
         }
@@ -259,6 +299,11 @@ class PlannedEvent {
         return true;
     }
 
+    /**
+     * Remove um período do evento e as respetivas atribuições e restrições.
+     * @param {string} period - Período a remover.
+     * @returns {boolean} Indica se o período foi removido.
+     */
     removePeriod(period) {
         const index = this.#periods.indexOf(period);
 
@@ -266,23 +311,23 @@ class PlannedEvent {
             return false;
         }
 
-        // Remove as atribuições associadas ao periodo eliminado
+        // Remove as atribuições associadas ao período eliminado
         this.#assignments = this.#assignments.filter(a => a.period !== index);
 
-        // Remove as restrições associadas ao periodo eliminado
+        // Remove as restrições associadas ao período eliminado
         this.#restrictions = this.#restrictions.filter(r => r.period !== index);
 
 
         this.#periods.splice(index, 1);
 
-        // Atualiza os índices dos periodos nas atribuições
+        // Atualiza os índices dos períodos nas atribuições
         for (const assignment of this.#assignments) {
             if (assignment.period > index) {
                 assignment.period--;
             }
         }
 
-        // Atualiza os índices dos periodos nas atribuições
+        // Atualiza os índices dos períodos nas restrições
         for (const restriction of this.#restrictions) {
             if (restriction.period > index) {
                 restriction.period--;
@@ -292,6 +337,12 @@ class PlannedEvent {
         return true;
     }
 
+    /**
+     * Atualiza um período do evento.
+     * @param {string} oldPeriod - Período a alterar.
+     * @param {string} newPeriod - Novo período.
+     * @returns {boolean} Indica se a operação foi bem-sucedida.
+     */
     updatePeriod(oldPeriod, newPeriod) {
         if (!this.#periods.includes(oldPeriod) || !newPeriod){
             return false;
@@ -312,6 +363,12 @@ class PlannedEvent {
 
     // ------------- Tarefas
 
+    /**
+     * Adiciona uma tarefa ao evento, caso ainda não exista.
+     * @param {string} name - Nome da tarefa.
+     * @param {number} minPeople - Número mínimo de pessoas necessárias.
+     * @returns {boolean} Indica se a tarefa foi adicionada.
+     */
     addTask(name, minPeople) {
         if(!name || this.#tasks.some(task => task[0] === name)){
             return false;
@@ -325,6 +382,11 @@ class PlannedEvent {
         return true;
     }
 
+    /**
+     * Remove uma tarefa do evento e as respetivas atribuições e restrições.
+     * @param {string} name - Nome da tarefa a remover.
+     * @returns {boolean} Indica se a tarefa foi removida.
+     */
     removeTask(name) {
         const index = this.#tasks.findIndex(task => task[0] === name);
 
@@ -347,7 +409,7 @@ class PlannedEvent {
             }
         }
 
-        // Atualiza os índices das tarefas nas atribuições
+        // Atualiza os índices das tarefas nas restrições
         for (const restriction of this.#restrictions) {
             if (restriction.task > index) {
                 restriction.task--;
@@ -357,6 +419,13 @@ class PlannedEvent {
         return true;
     }
 
+    /**
+     * Atualiza uma tarefa do evento.
+     * @param {string} oldName - Nome da tarefa a alterar.
+     * @param {string} newName - Novo nome da tarefa.
+     * @param {number} minPeople - Novo número mínimo de pessoas necessárias.
+     * @returns {boolean} Indica se a tarefa foi atualizada.
+     */
     updateTask(oldName, newName, minPeople) {
         const index = this.#tasks.findIndex(task => task[0] === oldName);
 
@@ -378,8 +447,13 @@ class PlannedEvent {
 
     // ------------- Pessoas
 
+    /**
+     * Adiciona uma pessoa ao evento, caso ainda não exista.
+     * @param {string} name - Nome da pessoa a adicionar.
+     * @returns {boolean} Indica se a pessoa foi adicionada.
+     */
     addPerson(name) {
-        // Verfica se o nome da pessoa não é nulo e se já não existe no array
+        // Verifica se o nome da pessoa foi indicado e se já existe no array
         if (!name || this.#persons.includes(name)) {
             return false;
         }
@@ -388,6 +462,11 @@ class PlannedEvent {
         return true;
     }
 
+    /**
+     * Remove uma pessoa do evento e as respetivas atribuições e restrições.
+     * @param {string} name - Nome da pessoa a remover.
+     * @returns {boolean} Indica se a pessoa foi removida.
+     */
     removePerson(name) {
         const index = this.#persons.indexOf(name);
 
@@ -410,7 +489,7 @@ class PlannedEvent {
             }
         }
 
-        // Atualiza os índices das pessoas nas atribuições
+        // Atualiza os índices das pessoas nas restrições
         for (const restriction of this.#restrictions) {
             if (restriction.person > index) {
                 restriction.person--;
@@ -420,6 +499,12 @@ class PlannedEvent {
         return true;
     }
 
+    /**
+     * Atualiza o nome de uma pessoa do evento.
+     * @param {string} oldName - Nome da pessoa a alterar.
+     * @param {string} newName - Novo nome da pessoa.
+     * @returns {boolean} Indica se a operação foi bem-sucedida.
+     */
     updatePerson(oldName, newName) {
         if (!this.#persons.includes(oldName) || !newName){
             return false;
@@ -440,6 +525,12 @@ class PlannedEvent {
 
     // ------------- Restrições
 
+    /**
+     * Adiciona uma restrição válida ao evento, caso ainda não exista.
+     * Remove as atribuições que violam as restrições do evento.
+     * @param {Restriction} restriction - Restrição a adicionar.
+     * @returns {boolean} Indica se a restrição foi adicionada.
+     */
     addRestriction(restriction){
         // Verifica se é um objecto do tipo Restriction e se a restrição é válida
         if (!(restriction instanceof Restriction) || !restriction.isValid()) {
@@ -508,7 +599,7 @@ class PlannedEvent {
      * @returns {boolean} Indica se a restrição foi atualizada.
      */
     updateRestriction(oldRestriction, newRestriction) {
-        // Verifica se é um objecto do tipo Restriction e se a restrição é válida
+        // Verifica se ambos os objetos são do tipo Restriction
         if (!(oldRestriction instanceof Restriction) || !(newRestriction instanceof Restriction)) {
             return false;
         }
@@ -576,9 +667,14 @@ class PlannedEvent {
         return false;
     }
 
-
+    /**
+     * Adiciona uma atribuição ao evento, caso seja válida
+     * e não viole nenhuma restrição ou atribuição existente.
+     * @param {Assignment} assignment - Atribuição a adicionar.
+     * @returns {boolean} Indica se a atribuição foi adicionada.
+     */
     addAssignment(assignment){
-        // Verificar se o objeto é um objeto da classe Assignment
+        // Verifica se a atribuição é do tipo Assignment e se é válida
         if (!(assignment instanceof Assignment) || !assignment.isValid()) {
             return false;
         }
@@ -624,7 +720,7 @@ class PlannedEvent {
      * false caso contrário.
      */
     removeAssignment(assignment){
-        // Verificar se o objeto é um objeto da classe Assignment
+        // Verifica se a atribuição é do tipo Assignment e se é válida
         if (!(assignment instanceof Assignment) || !assignment.isValid()) {
             return false;
         }
@@ -639,8 +735,17 @@ class PlannedEvent {
         return true;
     }
 
+    /**
+     * Verifica se uma pessoa pode ser atribuída a uma tarefa
+     * numa determinada data e período.
+     * @param {number} date - Índice da data.
+     * @param {number} period - Índice do período.
+     * @param {number} task - Índice da tarefa.
+     * @param {number} person - Índice da pessoa.
+     * @returns {boolean} Indica se a atribuição é possível.
+     */
     canAssign(date, period, task, person) {
-        // Verifica se os índices existem na atribuição
+        // Verifica se os índices existem no evento
         if (
             date >= this.#dates.length ||
             period >= this.#periods.length ||
@@ -741,6 +846,13 @@ class EventRelation {
     #task;
     #person;
 
+    /**
+     * @constructs EventRelation
+     * @param {number|null} date - Índice da data.
+     * @param {number|null} period - Índice do período.
+     * @param {number|null} task - Índice da tarefa.
+     * @param {number|null} person - Índice da pessoa.
+     */
     constructor(date, period, task, person) {
         this.#date = date;
         this.#period = period;
@@ -748,34 +860,66 @@ class EventRelation {
         this.#person = person;
     }
 
+    /**
+     * Obtém o índice da data.
+     * @returns {number|null} Índice da data.
+     */
     get date() {
         return this.#date;
     }
 
+    /**
+     * Obtém o índice do período.
+     * @returns {number|null} Índice do período.
+     */
     get period() {
         return this.#period;
     }
 
+    /**
+     * Obtém o índice da tarefa.
+     * @returns {number|null} Índice da tarefa.
+     */
     get task() {
         return this.#task;
     }
 
+    /**
+     * Obtém o índice da pessoa.
+     * @returns {number|null} Índice da pessoa.
+     */
     get person() {
         return this.#person;
     }
 
+    /**
+     * Altera o índice da data.
+     * @param {number|null} value - Novo índice da data.
+     */
     set date(value) {
         this.#date = value;
     }
 
+    /**
+     * Altera o índice do período.
+     * @param {number|null} value - Novo índice do período.
+     */
     set period(value) {
         this.#period = value;
     }
 
+    /**
+     * Altera o índice da tarefa.
+     * @param {number|null} value - Novo índice da tarefa.
+     */
     set task(value) {
         this.#task = value;
     }
 
+    /**
+     * Altera o índice da pessoa.
+     * @param {number|null} value - Novo índice da pessoa.
+     */
     set person(value) {
         this.#person = value;
     }
@@ -784,8 +928,17 @@ class EventRelation {
 /**
  * Classe Restriction
  * @class Objetos que representam uma restrição de um evento.
+ * @extends EventRelation
  */
 class Restriction extends EventRelation {
+
+    /**
+     * @constructs Restriction
+     * @param {number|null} [date=null] - Índice da data.
+     * @param {number|null} [period=null] - Índice do período.
+     * @param {number|null} [task=null] - Índice da tarefa.
+     * @param {number|null} [person=null] - Índice da pessoa.
+     */
     constructor(date = null, period = null, task = null, person = null) {
         super(date, period, task, person);
     }
@@ -880,9 +1033,17 @@ class Restriction extends EventRelation {
  * Classe Assignment
  * @class Objetos que representam a atribuição de uma pessoa
  * a uma tarefa, numa determinada data e período.
+ * @extends EventRelation
  */
 class Assignment extends EventRelation {
 
+    /**
+     * @constructs Assignment
+     * @param {number} date - Índice da data.
+     * @param {number} period - Índice do período.
+     * @param {number} task - Índice da tarefa.
+     * @param {number} person - Índice da pessoa.
+     */
     constructor(date, period, task, person) {
         super(date, period, task, person);
     }
