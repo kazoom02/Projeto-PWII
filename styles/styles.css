@@ -228,6 +228,7 @@ body {
     /*"Form" de adicao (btn +) fim*/
 
     /*Janela modal de confirmacao*/
+/*cria uma "pelicula" escura para bloquear a tela que esta por detras da confirmacao*/
 .modal-sobreposicao {
     position: fixed;
     top: 0;
@@ -238,9 +239,10 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 1000;
+    z-index: 1000; /*carante que fica na camada de cima*/
 }
 
+/*A janela branca de confirmacao*/
 .modal-caixa {
     background-color: var(--cor-branco);
     border: 1px solid var(--cor-borda);
@@ -252,12 +254,14 @@ body {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
+/*a pergunta de confirmacao*/
 .modal-mensagem {
     font-size: 1.05rem;
     margin-bottom: 1.25rem;
     color: var(--cor-texto);
 }
 
+/*o contentor dos botoes de confirmacao*/
 .modal-botoes {
     display: flex;
     justify-content: center;
@@ -293,11 +297,11 @@ body {
 .btn-modal-nao:hover {
     background-color: #dcdcdc;
 }
-    /*Janela modal fim*/
+    /*Janela modal de confirmacao fim*/
 
 .contentor-tabela {
     width: 100%;
-    overflow-x: auto;
+    overflow-x: auto; /*cria uma barra de scroll horizontal dentro da tabela*/
 }
 
 .tabela-planeamento {
@@ -331,9 +335,10 @@ body {
     cursor: pointer;
     background-color: #eef2ff;
 }
+    /*estados da tabela tarefas*/
 
 .estado-edicao {
-    background-color: var(--cor-edicao) !important;
+    background-color: var(--cor-edicao) !important; /*garante prioridade sobre outros estilos*/
     color: var(--cor-branco);
 }
 
@@ -354,7 +359,9 @@ body {
     background-color: var(--cor-destaque) !important;
     color: var(--cor-texto) !important;
 }
+    /*estados da tabela tarefas fim*/
 
+    /*botoes da tabela tarefas*/
 .contentor-botoes-planeamento {
     display: flex;
     justify-content: center;
@@ -379,10 +386,12 @@ body {
     border-radius: 0.25rem;
     cursor: pointer;
 }
+    /*botoes da tabela tarefas fim*/
 
+    /*modifica dependendo da tela do dispositivo*/
 @media (max-width: 768px) {
     .linha-config {
-        grid-template-columns: 1fr;
+        grid-template-columns: 1fr; /*2 colunas para 1*/
         gap: 0.25rem;
     }
 
