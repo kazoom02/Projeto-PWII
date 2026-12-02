@@ -291,7 +291,7 @@ class PlannedEvent {
      */
     addPeriod(period) {
         // Verifica se o período foi indicado e se já existe no array
-        if (!period || this.#periods.includes(period)) {
+        if (!this.isValidPeriod(period) || this.#periods.includes(period) ) {
             return false;
         }
 
@@ -344,7 +344,7 @@ class PlannedEvent {
      * @returns {boolean} Indica se a operação foi bem-sucedida.
      */
     updatePeriod(oldPeriod, newPeriod) {
-        if (!this.#periods.includes(oldPeriod) || !newPeriod){
+        if (!this.#periods.includes(oldPeriod) || !this.isValidPeriod(newPeriod)){
             return false;
         }
 
@@ -359,6 +359,37 @@ class PlannedEvent {
         const index = this.#periods.indexOf(oldPeriod);
         this.#periods[index] = newPeriod;
         return true;
+    }
+
+    /**
+     * Verifica se o período corresponde a uma designação
+     * válida ou a um intervalo horário válido.
+     * @param {string} period - Período a validar.
+     * @returns {boolean} Indica se o período é válido.
+     */
+    isValidPeriod(period) {
+        if (typeof period !== "string") {
+            return false;
+        }
+
+        // Verifica se é uma designação válida
+        if (period.toLowerCase() === "manhã" ||
+            period.toLowerCase() === "manha" ||
+            period === "tarde") {
+            return true;
+        }
+
+        // Verifica o formato HH:MM - HH:MM
+        const format = /^([01]\d|2[0-3]):[0-5]\d - ([01]\d|2[0-3]):[0-5]\d$/;
+
+        if (!format.test(period)) {
+            return false;
+        }
+
+        const [start, end] = period.split(" - ");
+
+        // Verifica se a hora final é posterior à inicial
+        return start < end;
     }
 
     // ------------- Tarefas
